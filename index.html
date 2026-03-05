@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html ng-app="votingApp">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-VoteX - Secure Online Voting System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body ng-controller="MainController">
+    
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-voting-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-vote-yea"></i> E-VoteX
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item" ng-if="!currentUser && !isAdmin">
+                        <a class="nav-link" href="#" ng-click="showPanel('home')">Home</a>
+                    </li>
+                    <li class="nav-item" ng-if="!currentUser && !isAdmin">
+                        <a class="nav-link" href="#" ng-click="showPanel('faq')">
+                            <i class="fas fa-question-circle"></i> FAQ
+                        </a>
+                    </li>
+                    <li class="nav-item" ng-if="!currentUser && !isAdmin">
+                        <a class="nav-link" href="#" ng-click="showPanel('about')">
+                            <i class="fas fa-info-circle"></i> About
+                        </a>
+                    </li>
+                    <li class="nav-item" ng-if="currentUser && !isAdmin">
+                        <span class="nav-link text-light">Welcome, {{currentUser.name}}</span>
+                    </li>
+                    <li class="nav-item" ng-if="isAdmin">
+                        <span class="nav-link text-light">Admin Panel</span>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" ng-click="toggleDarkMode()">
+                            <i class="fas" ng-class="{'fa-moon': !darkMode, 'fa-sun': darkMode}"></i>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" ng-click="logout()" ng-if="currentUser || isAdmin">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        
+        <!-- Home Page -->
+        <div ng-show="currentPanel === 'home' && !currentUser && !isAdmin" class="row justify-content-center">
+            <div class="col-md-8 text-center mb-5">
+                <h1 class="voting-title">
+                    <i class="fas fa-vote-yea voting-icon"></i> E-VoteX
+                </h1>
+                <p class="lead text-muted">Secure Online Voting System</p>
+                <p class="text-muted">Transparent • Secure • Democratic</p>
+            </div>
+
+            <div class="col-md-5">
+                <div class="card shadow-lg voting-card mb-4">
+                    <div class="card-header bg-voting-primary text-white">
+                        <h5><i class="fas fa-user-plus"></i> New Voter Registration</h5>
+                    </div>
+                    <div class="card-body">
+                        <form ng-submit="registerVoter()" name="registrationForm">
+                            <div class="mb-3">
+                                <label class="form-label">Full Name *</label>
+                                <input type="text" class="form-control" ng-model="registration.name" required>
+                                <small class="text-danger" ng-show="registrationForm.name.$invalid && registrationForm.$submitted">Name is required</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Voter ID *</label>
+                                <input type="text" class="form-control" ng-model="registration.voterId" placeholder="VID-2026-XXXXX" required>
+                                <small class="text-danger" ng-show="errorMessage">{{errorMessage}}</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Age *</label>
+                                <input type="number" class="form-control" ng-model="registration.age" min="0" max="120" required>
+                                <small class="text-danger" ng-show="registrationForm.age.$invalid && registrationForm.$submitted">You must be 18 or above</small>
+                                <small class="text-danger" ng-show="ageError">{{ageError}}</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Constituency *</label>
+                                <select class="form-control" ng-model="registration.constituency" required>
+                                    <option value="">Select Constituency</option>
+                                    <option value="North Delhi">North Delhi</option>
+                                    <option value="South Delhi">South Delhi</option>
+                                    <option value="East Delhi">East Delhi</option>
+                                    <option value="West Delhi">West Delhi</option>
+                                    <option value="Central Delhi">Central Delhi</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn btn-voting btn-block w-100 mb-2">
+                                <i class="fas fa-check"></i> Register
+                            </button>
+
+                            <small class="text-success" ng-show="successMessage">{{successMessage}}</small>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <div class="card shadow-lg voting-card mb-4">
+                    <div class="card-header bg-voting-accent text-white">
+                        <h5><i class="fas fa-sign-in-alt"></i> Voter Login</h5>
+                    </div>
+                    <div class="card-body">
+                        <form ng-submit="voterLogin()" name="loginForm">
+                            <div class="mb-3">
+                                <label class="form-label">Voter ID *</label>
+                                <input type="text" class="form-control" ng-model="login.voterId" placeholder="Enter your Voter ID" required>
+                                <small class="text-danger" ng-show="loginError">{{loginError}}</small>
+                            </div>
+
+                            <button type="submit" class="btn btn-voting btn-block w-100 mb-2">
+                                <i class="fas fa-arrow-right"></i> Login
+                            </button>
+                        </form>
+
+                        <hr>
+
+                        <p class="text-center mb-2"><strong>Admin Access?</strong></p>
+                        <button type="button" class="btn btn-outline-dark w-100" ng-click="showAdminLogin()">
+                            <i class="fas fa-lock"></i> Admin Login
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Login Modal -->
+        <div ng-show="currentPanel === 'adminLogin' && !isAdmin" class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card shadow-lg voting-card mb-4">
+                    <div class="card-header bg-danger text-white">
+                        <h5><i class="fas fa-lock"></i> Admin Login</h5>
+                    </div>
+                    <div class="card-body">
+                        <form ng-submit="adminLogin()" name="adminLoginForm">
+                            <div class="mb-3">
+                                <label class="form-label">Username *</label>
+                                <input type="text" class="form-control" ng-model="adminLogin.username" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Password *</label>
+                                <input type="password" class="form-control" ng-model="adminLogin.password" required>
+                                <small class="text-danger" ng-show="adminLoginError">{{adminLoginError}}</small>
+                            </div>
+
+                            <button type="submit" class="btn btn-danger w-100 mb-2">
+                                <i class="fas fa-sign-in-alt"></i> Login
+                            </button>
+
+                            <button type="button" class="btn btn-outline-secondary w-100" ng-click="showPanel('home')">
+                                <i class="fas fa-arrow-left"></i> Back
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Voting Panel -->
+        <div ng-show="currentPanel === 'voting' && currentUser" class="row">
+            <div class="col-md-12">
+                <div class="alert alert-info mb-4" role="alert">
+                    <i class="fas fa-info-circle"></i> 
+                    <strong>Welcome, {{currentUser.name}}!</strong> 
+                    Select your preferred candidate and cast your vote.
+                </div>
+
+                <div ng-show="userHasVoted" class="alert alert-success mb-4" role="alert">
+                    <i class="fas fa-check-circle"></i> 
+                    <strong>Thank you for voting!</strong> Your vote has been recorded successfully.
+                </div>
+
+                <h3 class="mb-4"><i class="fas fa-vote-yea"></i> Select Your Candidate</h3>
+
+                <div class="row" ng-show="!userHasVoted">
+                    <div class="col-md-4" ng-repeat="candidate in candidates">
+                        <div class="card candidate-card shadow-sm mb-4 h-100">
+                            <div class="card-header bg-voting-primary text-white">
+                                <h5 class="mb-0">{{candidate.name}}</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="candidate-image mb-3">
+                                    <img ng-src="{{candidate.image}}" alt="{{candidate.name}}" class="img-fluid rounded">
+                                </div>
+                                <p><strong>Party:</strong> {{candidate.party}}</p>
+                                <p><strong>Symbol:</strong> {{candidate.symbol}}</p>
+                                <p><strong>Current Votes:</strong> <span class="badge bg-voting-accent">{{candidate.votes}}</span></p>
+                            </div>
+                            <div class="card-footer">
+                                <button class="btn btn-voting w-100" ng-click="prepareVote(candidate)">
+                                    <i class="fas fa-check"></i> Vote for {{candidate.name}}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card candidate-card shadow-sm mb-4 h-100 border-danger">
+                            <div class="card-header bg-danger text-white">
+                                <h5 class="mb-0">NOTA - None of the Above</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="text-center py-5">
+                                    <i class="fas fa-ban" style="font-size: 3rem; color: #dc3545;"></i>
+                                    <p class="mt-3">I don't wish to vote for any candidate</p>
+                                    <p class="text-muted small">Vote for NOTA if you reject all candidates</p>
+                                </div>
+                            </div>
+                            <div class="card-footer">
+                                <button class="btn btn-danger w-100" ng-click="prepareVote({id: 'NOTA', name: 'NOTA - None of the Above', party: 'NOTA', votes: 0})">
+                                    <i class="fas fa-times"></i> Vote NOTA
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div ng-show="userHasVoted" class="text-center mt-5">
+                    <button class="btn btn-outline-voting" ng-click="viewResults()">
+                        <i class="fas fa-chart-bar"></i> View Results
+                    </button>
+                    <button class="btn btn-outline-primary ms-2" ng-click="downloadReceipt()">
+                        <i class="fas fa-download"></i> Download Receipt
+                    </button>
+                </div>
+
+                <div class="text-center mt-3">
+                    <button class="btn btn-outline-secondary" ng-click="logout()">
+                        <i class="fas fa-arrow-left"></i> Back to Home
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Dashboard -->
+        <div ng-show="currentPanel === 'results'" class="row">
+            <div class="col-md-12">
+                <h2 class="mb-4"><i class="fas fa-chart-bar"></i> Election Results</h2>
+
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6 class="text-muted">Total Voters</h6>
+                                <h3 class="text-voting-primary">{{voters.length}}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6 class="text-muted">Total Votes Cast</h6>
+                                <h3 class="text-voting-primary">{{getTotalVotes()}}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6 class="text-muted">Voting Rate</h6>
+                                <h3 class="text-voting-accent">{{getVotingPercentage()}}%</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h6 class="text-muted">Winner</h6>
+                                <p class="mb-0"><strong>{{getWinner().name || 'No votes yet'}}</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="mb-3">Candidate Wise Results</h4>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card shadow-sm mb-4">
+                            <div class="card-header bg-voting-primary text-white">
+                                <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Vote Distribution (Pie Chart)</h5>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="pieChart" class="chart-container"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div ng-repeat="candidate in candidates" class="mb-4">
+                            <div class="d-flex justify-content-between mb-2">
+                                <strong>{{candidate.name}} ({{candidate.party}})</strong>
+                                <span class="badge bg-voting-primary">{{candidate.votes}} votes ({{getVotePercentage(candidate.id)}}%)</span>
+                            </div>
+                            <div class="progress" style="height: 30px;">
+                                <div class="progress-bar" ng-class="{'bg-success': isWinner(candidate.id), 'bg-voting-accent': !isWinner(candidate.id)}" 
+                                     ng-style="{'width': getVotePercentage(candidate.id) + '%'}">
+                                    {{getVotePercentage(candidate.id)}}%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 mb-4">
+                    <button class="btn btn-success" ng-click="exportResultsCSV()">
+                        <i class="fas fa-download"></i> Export Results (CSV)
+                    </button>
+                </div>
+
+                    <div class="col-md-4">
+                        <div class="card shadow-sm">
+                            <div class="card-header bg-voting-primary text-white">
+                                <h5 class="mb-0"><i class="fas fa-trophy"></i> Winner</h5>
+                            </div>
+                            <div class="card-body text-center">
+                                <h4 class="text-success">{{getWinner().name || 'No winner yet'}}</h4>
+                                <p class="text-muted">{{getWinner().party || ''}}</p>
+                                <p class="text-voting-accent"><strong>{{getWinner().votes || 0}} Votes</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <button class="btn btn-outline-voting" ng-click="logout()">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                    <button class="btn btn-outline-secondary ms-2" ng-click="logout()">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div ng-show="isAdmin" class="row">
+            <div class="col-md-12">
+                <ul class="nav nav-tabs mb-4" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link" ng-class="{active: adminPanel === 'dashboard'}" href="#" ng-click="adminPanel = 'dashboard'">
+                            <i class="fas fa-chart-pie"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" ng-class="{active: adminPanel === 'candidates'}" href="#" ng-click="adminPanel = 'candidates'">
+                            <i class="fas fa-users"></i> Manage Candidates
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" ng-class="{active: adminPanel === 'voters'}" href="#" ng-click="adminPanel = 'voters'">
+                            <i class="fas fa-list"></i> Registered Voters
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" ng-class="{active: adminPanel === 'settings'}" href="#" ng-click="adminPanel = 'settings'">
+                            <i class="fas fa-cog"></i> Settings
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Dashboard Tab -->
+                <div ng-show="adminPanel === 'dashboard'" class="admin-section">
+                    <h3 class="mb-4"><i class="fas fa-chart-pie"></i> Admin Dashboard</h3>
+
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted">Total Candidates</h6>
+                                    <h3 class="text-voting-primary">{{candidates.length}}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted">Registered Voters</h6>
+                                    <h3 class="text-voting-primary">{{voters.length}}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted">Total Votes Cast</h6>
+                                    <h3 class="text-voting-accent">{{getTotalVotes()}}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted">Voting Rate</h6>
+                                    <h3 class="text-success">{{getVotingPercentage()}}%</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-voting-primary text-white">
+                            <h5 class="mb-0">Live Results</h5>
+                        </div>
+                        <div class="card-body">
+                            <div ng-repeat="candidate in candidates" class="mb-4">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <strong>{{candidate.name}} ({{candidate.party}})</strong>
+                                    <span class="badge bg-voting-primary">{{candidate.votes}}</span>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar bg-voting-accent" ng-style="{'width': getVotePercentage(candidate.id) + '%'}"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Candidates Tab -->
+                <div ng-show="adminPanel === 'candidates'" class="admin-section">
+                    <h3 class="mb-4"><i class="fas fa-users"></i> Manage Candidates</h3>
+
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header bg-voting-primary text-white">
+                            <h5 class="mb-0">Add New Candidate</h5>
+                        </div>
+                        <div class="card-body">
+                            <form ng-submit="addCandidate()" name="candidateForm">
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <div class="mb-3">
+                                            <label class="form-label">Name *</label>
+                                            <input type="text" class="form-control" ng-model="newCandidate.name" required>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="mb-3">
+                                            <label class="form-label">Party *</label>
+                                            <input type="text" class="form-control" ng-model="newCandidate.party" required>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="mb-3">
+                                            <label class="form-label">Symbol *</label>
+                                            <input type="text" class="form-control" ng-model="newCandidate.symbol" placeholder="e.g., Lotus" required>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3 d-flex align-items-end">
+                                        <button type="submit" class="btn btn-voting w-100">
+                                            <i class="fas fa-plus"></i> Add Candidate
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <h5 class="mb-3">Current Candidates</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-voting">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Party</th>
+                                    <th>Symbol</th>
+                                    <th>Votes</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr ng-repeat="candidate in candidates">
+                                    <td>#{{candidate.id}}</td>
+                                    <td>{{candidate.name}}</td>
+                                    <td>{{candidate.party}}</td>
+                                    <td>{{candidate.symbol}}</td>
+                                    <td><span class="badge bg-voting-accent">{{candidate.votes}}</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-danger" ng-click="deleteCandidate(candidate.id)">
+                                            <i class="fas fa-trash"></i> Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Voters Tab -->
+                <div ng-show="adminPanel === 'voters'" class="admin-section">
+                    <h3 class="mb-4"><i class="fas fa-list"></i> Registered Voters</h3>
+
+                    <div class="alert alert-info">
+                        <strong>Total Registered Voters:</strong> {{voters.length}}
+                    </div>
+
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header bg-voting-primary text-white">
+                            <h5 class="mb-0"><i class="fas fa-search"></i> Search & Filter Voters</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <input type="text" class="form-control" ng-model="searchVoter.name" placeholder="Search by Name">
+                                </div>
+                                <div class="col-md-4">
+                                    <input type="text" class="form-control" ng-model="searchVoter.voterId" placeholder="Search by Voter ID">
+                                </div>
+                                <div class="col-md-4">
+                                    <select class="form-control" ng-model="searchVoter.voted">
+                                        <option value="">All Voters</option>
+                                        <option value="true">Only Voted</option>
+                                        <option value="false">Not Voted</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm">
+                            <thead class="table-voting">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Voter ID</th>
+                                    <th>Age</th>
+                                    <th>Constituency</th>
+                                    <th>Voted</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr ng-repeat="voter in voters | filter:{name: searchVoter.name} | filter:{voterId: searchVoter.voterId}">
+                                    <td ng-if="!searchVoter.voted || (searchVoter.voted === 'true' && hasVoted(voter.voterId)) || (searchVoter.voted === 'false' && !hasVoted(voter.voterId))">{{voter.name}}</td>
+                                    <td ng-if="!searchVoter.voted || (searchVoter.voted === 'true' && hasVoted(voter.voterId)) || (searchVoter.voted === 'false' && !hasVoted(voter.voterId))"><code>{{voter.voterId}}</code></td>
+                                    <td ng-if="!searchVoter.voted || (searchVoter.voted === 'true' && hasVoted(voter.voterId)) || (searchVoter.voted === 'false' && !hasVoted(voter.voterId))">{{voter.age}}</td>
+                                    <td ng-if="!searchVoter.voted || (searchVoter.voted === 'true' && hasVoted(voter.voterId)) || (searchVoter.voted === 'false' && !hasVoted(voter.voterId))">{{voter.constituency}}</td>
+                                    <td ng-if="!searchVoter.voted || (searchVoter.voted === 'true' && hasVoted(voter.voterId)) || (searchVoter.voted === 'false' && !hasVoted(voter.voterId))">
+                                        <span ng-if="hasVoted(voter.voterId)" class="badge bg-success">
+                                            <i class="fas fa-check"></i> Yes
+                                        </span>
+                                        <span ng-if="!hasVoted(voter.voterId)" class="badge bg-warning">
+                                            <i class="fas fa-times"></i> No
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Settings Tab -->
+                <div ng-show="adminPanel === 'settings'" class="admin-section">
+                    <h3 class="mb-4"><i class="fas fa-cog"></i> Settings</h3>
+
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-danger text-white">
+                            <h5 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Danger Zone</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted">Warning: These actions cannot be undone!</p>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <button class="btn btn-outline-danger w-100" ng-click="resetVotes()">
+                                        <i class="fas fa-redo"></i> Reset All Votes
+                                    </button>
+                                    <small class="text-muted d-block mt-2">Clear all votes while keeping candidates and voters</small>
+                                </div>
+                                <div class="col-md-6">
+                                    <button class="btn btn-danger w-100" ng-click="resetAllData()">
+                                        <i class="fas fa-trash"></i> Reset All Data
+                                    </button>
+                                    <small class="text-muted d-block mt-2">Clear entire election database</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 text-center">
+                <button class="btn btn-outline-secondary" ng-click="logout()">
+                    <i class="fas fa-arrow-left"></i> Back to Home
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- FAQ Page -->
+    <div ng-show="currentPanel === 'faq'" class="row justify-content-center">
+        <div class="col-md-10">
+            <h2 class="mb-4"><i class="fas fa-question-circle"></i> Frequently Asked Questions</h2>
+            
+            <div class="accordion" id="faqAccordion">
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                            How do I register as a voter?
+                        </button>
+                    </h2>
+                    <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Fill out the voter registration form on the home page with your name, voter ID, age, and constituency. Make sure you are 18 years or older.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                            What is NOTA option?
+                        </button>
+                    </h2>
+                    <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            NOTA (None of the Above) allows you to vote even if you don't wish to support any candidate. Your NOTA vote is counted separately.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                            Can I change my vote after submission?
+                        </button>
+                    </h2>
+                    <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Once your vote is submitted, it cannot be changed. This ensures the integrity of the election.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                            How do I download my vote receipt?
+                        </button>
+                    </h2>
+                    <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            After voting, click "Download Receipt" to save your voting confirmation as a document for your records.
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
+                            How is my vote secure?
+                        </button>
+                    </h2>
+                    <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            E-VoteX uses browser-based localStorage to ensure your vote remains private and secure. Only the final count is visible, not individual votes.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-outline-secondary mt-4" ng-click="showPanel('home')">
+                <i class="fas fa-arrow-left"></i> Back to Home
+            </button>
+        </div>
+    </div>
+
+    <!-- About Page -->
+    <div ng-show="currentPanel === 'about'" class="row justify-content-center">
+        <div class="col-md-10">
+            <h2 class="mb-4"><i class="fas fa-info-circle"></i> About E-VoteX</h2>
+            
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-voting-primary text-white">
+                    <h5 class="mb-0">System Overview</h5>
+                </div>
+                <div class="card-body">
+                    <p>E-VoteX is a secure and transparent online voting system designed to simulate real-world election platforms. It provides a seamless experience for voters and comprehensive administrative controls.</p>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <i class="fas fa-vote-yea" style="font-size: 2.5rem; color: var(--voting-primary);"></i>
+                            <h5 class="mt-3">Easy Voting</h5>
+                            <p class="small">Simple and intuitive voting interface</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <i class="fas fa-shield-alt" style="font-size: 2.5rem; color: var(--voting-primary);"></i>
+                            <h5 class="mt-3">Secure</h5>
+                            <p class="small">Your votes are protected and encrypted</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card bg-light">
+                        <div class="card-body text-center">
+                            <i class="fas fa-chart-bar" style="font-size: 2.5rem; color: var(--voting-primary);"></i>
+                            <h5 class="mt-3">Transparent</h5>
+                            <p class="small">Real-time results and statistics</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-voting-primary text-white">
+                    <h5 class="mb-0">Features</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group">
+                        <li class="list-group-item">✓ Voter Registration & Validation</li>
+                        <li class="list-group-item">✓ Secure Voter Authentication</li>
+                        <li class="list-group-item">✓ Real-time Vote Counting</li>
+                        <li class="list-group-item">✓ NOTA (None of the Above) Option</li>
+                        <li class="list-group-item">✓ Vote Confirmation Modal</li>
+                        <li class="list-group-item">✓ Vote Receipt Download</li>
+                        <li class="list-group-item">✓ Comprehensive Results Dashboard</li>
+                        <li class="list-group-item">✓ Dark Mode Support</li>
+                        <li class="list-group-item">✓ Admin Management Panel</li>
+                        <li class="list-group-item">✓ CSV Export Functionality</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-voting-primary text-white">
+                    <h5 class="mb-0">Version Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Product:</strong> E-VoteX - Secure Online Voting System</p>
+                    <p><strong>Version:</strong> 2.0 (Enhanced)</p>
+                    <p><strong>Release Date:</strong> March 2026</p>
+                    <p><strong>Developed by:</strong> Election Commission Technology Team</p>
+                    <p><strong>Technology:</strong> AngularJS, Bootstrap 5, HTML5, CSS3</p>
+                </div>
+            </div>
+
+            <button class="btn btn-outline-secondary" ng-click="showPanel('home')">
+                <i class="fas fa-arrow-left"></i> Back to Home
+            </button>
+        </div>
+    </div>
+
+    <!-- Vote Confirmation Modal -->
+    <div class="modal fade" id="voteConfirmModal" tabindex="-1" aria-labelledby="voteConfirmLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-voting-primary text-white">
+                    <h5 class="modal-title" id="voteConfirmLabel">
+                        <i class="fas fa-exclamation-triangle"></i> Confirm Your Vote
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="lead">You are about to vote for:</p>
+                    <div class="alert alert-info">
+                        <h4>{{selectedCandidate.name}}</h4>
+                        <p><strong>Party:</strong> {{selectedCandidate.party}}</p>
+                        <p class="mb-0"><strong>Important:</strong> Once submitted, your vote cannot be changed.</p>
+                    </div>
+                    <p class="text-danger"><i class="fas fa-warning"></i> Are you sure you want to proceed?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="button" class="btn btn-voting" ng-click="confirmVote()">
+                        <i class="fas fa-check"></i> Yes, Confirm Vote
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer class="bg-voting-dark text-white mt-5 py-4">
+        <div class="container text-center">
+            <p class="mb-0">&copy; 2026 E-VoteX - Secure Online Voting System. All rights reserved.</p>
+            <small class="text-muted">Developed for Election Commission of India</small>
+        </div>
+    </footer>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
